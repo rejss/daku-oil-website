@@ -66,13 +66,38 @@ const Text = ({ title, body }) => <section className="wrap prose"><h1>{title}</h
 
 function Top() { const { pathname } = useLocation(); useEffect(() => { window.scrollTo(0, 0) }, [pathname]); return null }
 
+// Scroll animations: reveal items as they appear and count the stats up
+function Anim() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !window.IntersectionObserver) return
+    const count = el => {
+      const end = +el.textContent, start = performance.now()
+      const step = now => { const k = Math.max(0, Math.min((now - start) / 1400, 1)); el.textContent = Math.round(end * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step) }
+      requestAnimationFrame(step)
+    }
+    const io = new IntersectionObserver(list => list.forEach(({ target, isIntersecting }) => {
+      if (!isIntersecting) return
+      io.unobserve(target); target.classList.add('in')
+      if (target.matches('.stats dd')) count(target)
+    }), { threshold: 0.25 })
+    document.querySelectorAll('.services li, .values li, .fuels li, .stats dd, .about > img, .quality figure').forEach(el => {
+      el.classList.add('rv')
+      el.style.setProperty('--d', [...el.parentNode.children].indexOf(el) % 4 * 0.12 + 's')
+      io.observe(el)
+    })
+    return () => io.disconnect()
+  }, [pathname])
+  return null
+}
+
 function App() {
   const [lang, setLang] = useState(load('lang') || 'sq')
   const [consent, setConsent] = useState(load('consent'))
   const c = t[lang]
   useEffect(() => { document.documentElement.lang = lang; save('lang', lang) }, [lang])
   const choose = v => { setConsent(v); save('consent', v) }
-  return <HashRouter><Top />
+  return <HashRouter><Top /><Anim />
     <header><div className="wrap bar"><Link to="/"><img src="./logo.png" alt="Daku Oil" /></Link>
       <nav>{[['/', c.home], ['/services', c.services], ['/locations', c.locations], ['/contact', c.contact]].map(([to, n]) => <NavLink key={to} to={to} end>{n}</NavLink>)}</nav>
       <button className="lang" onClick={() => setLang(lang === 'sq' ? 'en' : 'sq')}>{lang === 'sq' ? 'English' : 'Shqip'}</button></div></header>
